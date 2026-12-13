@@ -153,8 +153,16 @@ export async function deleteProject(id: string): Promise<boolean> {
   const current = load();
   const index = current.projects.findIndex((project) => project.id === id);
   if (index === -1) return false;
+  const project = current.projects[index];
+  if (!project) return false;
+
+  await fsp.rm(path.join(PROJECTS_DIR, id), { recursive: true, force: true });
   current.projects.splice(index, 1);
-  save();
-  await fsp.rm(path.join(PROJECTS_DIR, id), { recursive: true, force: true }).catch(() => undefined);
+  try {
+    save();
+  } catch (error) {
+    current.projects.splice(index, 0, project);
+    throw error;
+  }
   return true;
 }

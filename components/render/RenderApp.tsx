@@ -9,6 +9,7 @@ import { ProjectPanel } from './ProjectPanel';
 import { RenderPanel } from './RenderPanel';
 import { JobHistory } from './JobHistory';
 import { RuntimePanel } from './RuntimePanel';
+import { StoragePanel } from './StoragePanel';
 import { canRenderProject } from './project-status';
 
 type Phase = 'idle' | 'uploading' | 'ready' | 'rendering' | 'complete' | 'error';
@@ -32,9 +33,14 @@ export function RenderApp(): JSX.Element {
   const [uploadName, setUploadName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [live, setLive] = useState(false);
+  const [storageRefreshKey, setStorageRefreshKey] = useState(0);
 
   const esRef = useRef<EventSource | null>(null);
   const xhrRef = useRef<XMLHttpRequest | null>(null);
+
+  const refreshStorage = useCallback(() => {
+    setStorageRefreshKey((current) => current + 1);
+  }, []);
 
   const refreshJobs = useCallback(async () => {
     try {
@@ -89,6 +95,7 @@ export function RenderApp(): JSX.Element {
           setLive(false);
           void loadFullJob();
           void refreshJobs();
+          refreshStorage();
         } else if (next.status === 'failed') {
           setPhase('error');
           setError(null);
@@ -97,6 +104,7 @@ export function RenderApp(): JSX.Element {
           setLive(false);
           void loadFullJob();
           void refreshJobs();
+          refreshStorage();
         } else if (next.status === 'cancelled') {
           setJob(null);
           setPhase('ready');
@@ -104,6 +112,7 @@ export function RenderApp(): JSX.Element {
           esRef.current = null;
           setLive(false);
           void refreshJobs();
+          refreshStorage();
         } else {
           setPhase('rendering');
         }
@@ -114,7 +123,7 @@ export function RenderApp(): JSX.Element {
 
       esRef.current = source;
     },
-    [refreshJobs]
+    [refreshJobs, refreshStorage]
   );
 
   const openJob = useCallback(
@@ -244,6 +253,7 @@ export function RenderApp(): JSX.Element {
           setUploadPercent(100);
           setPhase('ready');
           void refreshJobs();
+          refreshStorage();
         } else {
           setError(data?.error ?? 'This project could not be imported.');
           setPhase('error');
@@ -259,7 +269,7 @@ export function RenderApp(): JSX.Element {
       form.append('file', file);
       xhr.send(form);
     },
-    [closeStream, health, refreshJobs]
+    [closeStream, health, refreshJobs, refreshStorage]
   );
 
   const startRender = useCallback(async () => {
@@ -329,10 +339,11 @@ export function RenderApp(): JSX.Element {
       setUploadPercent(0);
       setUploadName('');
       void refreshJobs();
+      refreshStorage();
     } catch {
       setError('The project could not be removed.');
     }
-  }, [project, closeStream, refreshJobs]);
+  }, [project, closeStream, refreshJobs, refreshStorage]);
 
   const resetAll = useCallback(() => {
     closeStream();
@@ -352,6 +363,21 @@ export function RenderApp(): JSX.Element {
     setPhase('ready');
     setError(null);
   }, []);
+
+  const handleProjectDeleted = useCallback(
+    (projectId: string) => {
+      if (project?.id === projectId) {
+        closeStream();
+        setProject(null);
+        setJob(null);
+        setSelected('');
+        setPhase('idle');
+        setError(null);
+      }
+      void refreshJobs();
+    },
+    [closeStream, project?.id, refreshJobs]
+  );
 
   const canRender = project ? canRenderProject(project) : false;
   const inspecting = uploadPercent >= 100;
@@ -438,6 +464,10 @@ export function RenderApp(): JSX.Element {
 
             <aside className="workspace-side">
               <RuntimePanel health={health} />
+              <StoragePanel
+                refreshKey={storageRefreshKey}
+                onProjectDeleted={handleProjectDeleted}
+              />
               <JobHistory
                 jobs={jobs}
                 onRefresh={() => void refreshJobs()}

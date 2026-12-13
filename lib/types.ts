@@ -53,6 +53,35 @@ export interface ProjectRecord {
   fileCount: number;
 }
 
+export interface StoredProjectInfo {
+  id: string;
+  name: string;
+  originalFileName: string;
+  createdAt: string;
+  zipBytes: number;
+  fileCount: number;
+  compositionCount: number;
+  readiness: Readiness;
+  projectBytes: number;
+  outputBytes: number;
+  storageBytes: number;
+  activeJobs: number;
+}
+
+export interface StorageSummary {
+  measuredAt: string;
+  dataDirBytes: number;
+  diskTotalBytes: number;
+  diskFreeBytes: number;
+  projectFilesBytes: number;
+  renderedFilesBytes: number;
+  sharedCacheBytes: number;
+  otherBytes: number;
+  untrackedProjectBytes: number;
+  untrackedOutputBytes: number;
+  projects: StoredProjectInfo[];
+}
+
 export type JobStatus =
   | 'queued'
   | 'installing'

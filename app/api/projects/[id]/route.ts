@@ -34,11 +34,17 @@ export async function DELETE(_request: NextRequest, { params }: Context): Promis
   );
   for (const job of active) cancelRender(job.id);
 
-  await deleteProject(params.id);
-  for (const job of projectJobs) {
-    await fsp
-      .rm(path.join(OUTPUTS_DIR, job.id), { recursive: true, force: true })
-      .catch(() => undefined);
+  try {
+    for (const job of projectJobs) {
+      await fsp.rm(path.join(OUTPUTS_DIR, job.id), { recursive: true, force: true });
+    }
+    await deleteProject(params.id);
+  } catch (error) {
+    console.error(`Failed to remove project ${params.id}:`, error);
+    return NextResponse.json(
+      { error: 'The project could not be fully removed. Check the server logs and try again.' },
+      { status: 500 }
+    );
   }
   deleteJobsForProject(params.id);
 

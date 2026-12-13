@@ -94,6 +94,20 @@ npm start`}</pre>
               </li>
             </ol>
 
+            <h2>Storage and project cleanup</h2>
+            <p>
+              The renderer&rsquo;s <strong>Project storage</strong> panel shows the data directory
+              size, free and total disk space, shared caches, and the extracted files and known
+              rendered outputs for each project. Refresh the panel after other processes change
+              files on the server.
+            </p>
+            <p>
+              Use a project&rsquo;s <strong>Delete</strong> action after saving any video you need.
+              It removes the extracted project, its known render outputs, and its job history.
+              Shared npm and browser caches are separate and remain available to speed up future
+              renders.
+            </p>
+
             <h2>Configuration</h2>
             <div className="table-wrap">
               <table>
@@ -262,6 +276,7 @@ npm start`}</pre>
             <h2>API</h2>
             <p>The renderer uses the same endpoints, which you can call directly:</p>
             <pre>{`GET    /api/health
+GET    /api/storage
 GET    /api/projects
 POST   /api/projects                 multipart form field: file
 GET    /api/projects/:id

@@ -20,6 +20,8 @@ simulated jobs.
 - Cancels jobs, enforces timeouts, keeps a job history, and serves the MP4 with
   HTTP range support for in-browser playback and download.
 - Runs one render at a time by default, so small servers are not overwhelmed.
+- Shows total app storage and per-project disk usage in the renderer, with a
+  delete action for project files, known render outputs, and job history.
 
 ## Quick start
 
@@ -126,6 +128,7 @@ lib/
   safe-eval.ts       Tiny arithmetic/string evaluator (no new Function)
   project-store.ts   Project persistence and deletion
   job-store.ts       Job persistence, log capping, subscribers
+  storage.ts        On-disk storage measurement
   render-manager.ts  Queue, npm install, Remotion spawn, progress, cancel
 .data/               Runtime data (gitignored)
 ```
@@ -134,6 +137,7 @@ lib/
 
 ```
 GET    /api/health
+GET    /api/storage
 GET    /api/projects
 POST   /api/projects                 multipart form field: file
 GET    /api/projects/:id
