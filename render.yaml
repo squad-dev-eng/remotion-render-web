@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: remotion-render-web
+    runtime: node
+    plan: free
+    buildCommand: bash scripts/install-render-deps.sh && npm ci --include=optional --no-audit --no-fund && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATA_DIR
+        value: /opt/render/project/src/.data
+      - key: MAX_CONCURRENT_RENDERS
+        value: "1"
+      - key: REMOTION_CHROMIUM_FLAGS
+        value: '{"no-sandbox":true}'

@@ -265,7 +265,7 @@ export function diagnoseFailure(input: DiagnoseInput): JobDiagnosis {
       summary:
         'Remotion renders inside a headless Chrome build. On this server it either could not launch or lost its connection during rendering.',
       hint:
-        'If you run the Docker image, make sure it was built from the included Dockerfile and that the container has at least 1 GB of shared memory. On a bare Linux server, install the Chromium shared libraries listed in the documentation.',
+        'If you use Docker, build from the included Dockerfile and give the container at least 1 GB of shared memory. For a Node.js service on Debian or Ubuntu, run scripts/install-render-deps.sh during the build, then redeploy.',
     };
   }
 

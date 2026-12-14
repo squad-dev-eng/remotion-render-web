@@ -80,6 +80,8 @@ function childEnvironment(phase: 'install' | 'render'): NodeJS.ProcessEnv {
     env['npm_config_cache'] = path.join(CACHE_DIR, 'npm');
     env['npm_config_fund'] = 'false';
     env['npm_config_audit'] = 'false';
+    env['npm_config_include'] = 'optional';
+    env['npm_config_optional'] = 'true';
   }
   return env as NodeJS.ProcessEnv;
 }
@@ -279,6 +281,10 @@ async function runJob(job: JobRecord): Promise<void> {
 async function ensureDependencies(job: JobRecord, root: string): Promise<void> {
   const nodeModules = path.join(root, 'node_modules');
   if (fs.existsSync(nodeModules)) {
+    const repaired = await repairMissingEsbuildBinary(job, root);
+    if (repaired) {
+      appendJobLog(job.id, 'Installed the missing esbuild platform package.');
+    }
     appendJobLog(job.id, 'Dependencies already present. Skipping install.');
     return;
   }
@@ -292,8 +298,8 @@ async function ensureDependencies(job: JobRecord, root: string): Promise<void> {
 
   const useCi = fs.existsSync(path.join(root, 'package-lock.json'));
   const args = useCi
-    ? ['ci', '--ignore-scripts', '--no-audit', '--no-fund']
-    : ['install', '--ignore-scripts', '--no-audit', '--no-fund'];
+    ? ['ci', '--include=optional', '--ignore-scripts', '--no-audit', '--no-fund']
+    : ['install', '--include=optional', '--ignore-scripts', '--no-audit', '--no-fund'];
 
   appendJobLog(job.id, `Installing dependencies with npm ${useCi ? 'ci' : 'install'}. This can take a few minutes.`);
 
@@ -317,6 +323,77 @@ async function ensureDependencies(job: JobRecord, root: string): Promise<void> {
   }
 
   appendJobLog(job.id, 'Dependencies installed.');
+}
+
+function esbuildPlatformPackage(): string {
+  const platform = process.platform;
+  const arch = process.arch;
+  const report = process.report.getReport() as {
+    header?: { glibcVersionRuntime?: string };
+  };
+  const libc =
+    platform === 'linux' && !report.header?.glibcVersionRuntime ? '-musl' : '';
+  return `@esbuild/${platform}-${arch}${libc}`;
+}
+
+async function repairMissingEsbuildBinary(job: JobRecord, root: string): Promise<boolean> {
+  const esbuildPackage = path.join(root, 'node_modules', 'esbuild', 'package.json');
+  if (!fs.existsSync(esbuildPackage)) return false;
+
+  let packageInfo: { optionalDependencies?: Record<string, string> };
+  try {
+    packageInfo = JSON.parse(await fsp.readFile(esbuildPackage, 'utf-8')) as {
+      optionalDependencies?: Record<string, string>;
+    };
+  } catch {
+    return false;
+  }
+
+  const platformPackage = esbuildPlatformPackage();
+  if (!packageInfo.optionalDependencies?.[platformPackage]) return false;
+
+  const platformPackagePath = path.join(root, 'node_modules', ...platformPackage.split('/'));
+  if (fs.existsSync(platformPackagePath)) return false;
+
+  appendJobLog(
+    job.id,
+    `The optional esbuild package ${platformPackage} is missing. Repairing dependencies.`
+  );
+
+  const code = await runCommand(job.id, IS_WINDOWS ? 'npm.cmd' : 'npm', [
+    'install',
+    '--include=optional',
+    '--package-lock=false',
+    '--no-save',
+    '--ignore-scripts',
+    '--no-audit',
+    '--no-fund',
+  ], {
+    cwd: root,
+    env: childEnvironment('install'),
+    timeoutMs: INSTALL_TIMEOUT_MS,
+    shell: IS_WINDOWS,
+    onLine: (line) => appendJobLog(job.id, line),
+  });
+
+  if (isCancelled(job.id)) return false;
+  if (code === 124) {
+    throw new ImportError('TIMEOUT', 'Esbuild dependency repair took too long and was stopped.');
+  }
+  if (code !== 0) {
+    throw new ImportError(
+      'INSTALL_FAILED',
+      'The missing esbuild platform package could not be installed.'
+    );
+  }
+  if (!fs.existsSync(platformPackagePath)) {
+    throw new ImportError(
+      'INSTALL_FAILED',
+      `npm completed but ${platformPackage} was not installed. Check the project lockfile and npm configuration.`
+    );
+  }
+
+  return true;
 }
 
 async function runRemotion(

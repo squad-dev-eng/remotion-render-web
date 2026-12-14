@@ -45,6 +45,24 @@ npm start
 Set `PORT` to change the port. `npm start` serves the production build on
 `http://localhost:3000` by default.
 
+### Node.js hosting such as Render
+
+The Node service must install Chromium's shared libraries before starting the
+app. On a Debian/Ubuntu build image, use this build command:
+
+```bash
+bash scripts/install-render-deps.sh && npm ci --include=optional && npm run build
+```
+
+Use `npm start` as the start command. The script must run as root during the
+build; it does not install anything into the uploaded project. The optional
+package install prevents esbuild from missing its platform-specific binary.
+
+For a Blueprint deployment, `render.yaml` at the repository root contains a
+ready-made Web Service configuration. In Render Dashboard, choose **Blueprint**
+and connect this repository, or paste the build/start commands above into an
+existing service.
+
 ### Docker
 
 ```bash
@@ -63,8 +81,9 @@ The image includes the Chromium libraries Remotion needs. Data lives in the
 3. `POST /api/projects/<id>/render` creates a job. The queue runs one job at a
    time by default.
 4. If `node_modules` is missing, the server runs `npm ci` (lockfile) or
-   `npm install`, with `--ignore-scripts --no-audit --no-fund` and a restricted
-   environment.
+   `npm install`, with `--include=optional --ignore-scripts --no-audit --no-fund`
+   and a restricted environment. Optional packages are required because esbuild
+   uses platform-specific binaries such as `@esbuild/linux-x64`.
 5. The project's local Remotion CLI renders the composition with
    `--concurrency=1 --gl=swangle --codec=h264`. Output goes to
    `.data/outputs/<job>/<composition>.mp4`.

@@ -57,6 +57,14 @@ npm start`}</pre>
               long-running deployment use a process manager or a container.
             </p>
 
+            <h3>Node.js hosting such as Render</h3>
+            <pre>{`bash scripts/install-render-deps.sh && npm ci --include=optional && npm run build`}</pre>
+            <p>
+              Use <code>npm start</code> as the start command. The build script installs Chromium
+              shared libraries on Debian/Ubuntu and must run as root. It also includes optional
+              packages so esbuild can load its Linux binary.
+            </p>
+
             <h3>Docker</h3>
             <pre>{`docker compose up --build`}</pre>
             <p>
@@ -81,7 +89,8 @@ npm start`}</pre>
                 server runs <code>npm ci</code> when a <code>package-lock.json</code> exists and{' '}
                 <code>npm install</code> otherwise, with lifecycle scripts disabled. The first
                 render also downloads Remotion&rsquo;s headless browser into the project&rsquo;s
-                node_modules.
+                node_modules. Optional packages are included so platform-specific binaries such as{' '}
+                <code>@esbuild/linux-x64</code> are installed.
               </li>
               <li>
                 <strong>Render.</strong> The Remotion CLI runs inside the project root with{' '}
